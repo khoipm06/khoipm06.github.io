@@ -241,7 +241,7 @@ body {
   font-size: 0.8rem;
   font-weight: 400;
   color: var(--ctp-overlay1);
-  margin-bottom: 2rem;
+  margin-bottom: 1.35rem;
   transition: color 0.4s ease;
   position: relative;
   display: inline-block;
@@ -260,6 +260,53 @@ body {
 .location:hover::after {
   width: 100%;
   left: 0;
+}
+
+.blog-cta-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.65rem;
+}
+
+.blog-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.62rem 1.3rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.blog-cta:hover {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.blog-cta-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.blog-cta-arrow {
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.blog-cta:hover .blog-cta-arrow {
+  transform: translateX(3px);
 }
 
 .social-links {
