@@ -63,7 +63,6 @@
 
     html.style.setProperty("--vt-x", `${cx}px`);
     html.style.setProperty("--vt-y", `${cy}px`);
-    html.style.setProperty("--vt-r", `${endRadius}px`);
 
     let transition;
     try {
@@ -86,13 +85,33 @@
     }
     activeTransition = transition;
 
+    transition.ready
+      .then(() => {
+        if (activeTransition !== transition) return;
+        document.documentElement.animate(
+          [
+            { clipPath: `circle(0px at ${cx}px ${cy}px)` },
+            { clipPath: `circle(${endRadius}px at ${cx}px ${cy}px)` },
+          ],
+          {
+            duration: 1300,
+            easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+            fill: "both",
+            pseudoElement: "::view-transition-new(root)",
+          },
+        );
+      })
+      .catch(() => {});
+
     transition.finished
       .finally(() => {
         if (activeTransition === transition) {
           activeTransition = null;
           html.classList.remove("vt-running");
           window.requestAnimationFrame(() => {
-            toggle.classList.remove("vt-hold-hover");
+            window.requestAnimationFrame(() => {
+              toggle.classList.remove("vt-hold-hover");
+            });
           });
         }
       })
