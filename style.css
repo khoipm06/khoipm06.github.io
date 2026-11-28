@@ -173,8 +173,8 @@ body {
 
 .card {
   background: color-mix(in srgb, var(--bg-card) 65%, transparent);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   border-radius: 24px;
   padding: 3rem 2.5rem;
@@ -489,7 +489,19 @@ body {
   }
 }
 
-/* iOS fade fallback */
+/* Suppress CSS transitions and pause background motion during View Transitions
+   so the new theme snapshot captures final colors cleanly without fighting GPU compositing. */
+html.vt-running,
+html.vt-running * {
+  transition: none !important;
+}
+
+html.vt-running .ambient-glow::before,
+html.vt-running .ambient-glow::after {
+  animation-play-state: paused;
+}
+
+/* Fallback transition for browsers without View Transitions API */
 html.theme-transitioning,
 html.theme-transitioning * {
   transition:
@@ -510,13 +522,6 @@ html.theme-transitioning * {
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
-}
-
-@keyframes theme-toggle-old-fade-out {
-  to { opacity: 0; }
-}
-::view-transition-old(root) {
-  animation: theme-toggle-old-fade-out 1.3s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -569,30 +574,39 @@ html.theme-transitioning * {
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  contain: layout style paint;
 }
-.ambient-glow::before, .ambient-glow::after {
-  content: ' ';
+.ambient-glow::before,
+.ambient-glow::after {
+  content: "";
   position: absolute;
-  width: 30vw;
-  height: 30vw;
+  width: 65vmax;
+  height: 65vmax;
   border-radius: 50%;
-  filter: blur(120px);
-  opacity: 0.15;
-  animation: floatBackground 6s infinite alternate ease-in-out;
+  opacity: 0.22;
+  will-change: transform;
+  animation: floatBackground 8s infinite alternate ease-in-out;
 }
 .ambient-glow::before {
-  top: -5vw;
-  left: -5vw;
-  background: var(--accent);
+  top: -22vmax;
+  left: -22vmax;
+  background: radial-gradient(circle, var(--accent) 0%, transparent 68%);
 }
 .ambient-glow::after {
-  bottom: -5vw;
-  right: -5vw;
-  background: var(--ctp-mauve);
+  bottom: -22vmax;
+  right: -22vmax;
+  background: radial-gradient(circle, var(--ctp-mauve) 0%, transparent 68%);
   animation-delay: -4s;
 }
 
 @keyframes floatBackground {
-  0% { transform: translate(0, 0) scale(1); }
-  100% { transform: translate(6vw, 6vw) scale(1.1); }
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(4vw, 4vw, 0) scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-glow::before,
+  .ambient-glow::after {
+    animation: none;
+  }
 }

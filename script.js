@@ -6,10 +6,6 @@
   const toggle = document.getElementById("themeToggle");
   let activeTransition = null;
 
-  const isAppleWebKit =
-    /iP(hone|ad|od)|Macintosh.*Safari/i.test(navigator.userAgent) &&
-    !/Chrome|Firefox|Edg/i.test(navigator.userAgent);
-
   function setTheme(theme) {
     html.setAttribute("data-theme", theme);
     localStorage.setItem(THEME_KEY, theme);
@@ -23,7 +19,6 @@
     toggle.classList.remove("animate");
     void toggle.offsetWidth;
     toggle.classList.add("animate");
-    // toggle.blur();
 
     const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
 
@@ -36,15 +31,10 @@
       return;
     }
 
-    if (isAppleWebKit) {
+    if (!document.startViewTransition) {
       html.classList.add("theme-transitioning");
       setTheme(next);
       setTimeout(() => html.classList.remove("theme-transitioning"), 400);
-      return;
-    }
-
-    if (!document.startViewTransition) {
-      setTheme(next);
       return;
     }
 
@@ -58,7 +48,16 @@
     const dy = Math.max(cy, window.innerHeight - cy);
     const endRadius = Math.hypot(dx, dy);
 
-    const transition = document.startViewTransition(() => setTheme(next));
+    html.classList.add("vt-running");
+
+    let transition;
+    try {
+      transition = document.startViewTransition(() => setTheme(next));
+    } catch {
+      html.classList.remove("vt-running");
+      setTheme(next);
+      return;
+    }
     activeTransition = transition;
 
     transition.ready
@@ -70,8 +69,8 @@
             { clipPath: `circle(${endRadius}px at ${cx}px ${cy}px)` },
           ],
           {
-            duration: 1300,
-            easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+            duration: 550,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
             pseudoElement: "::view-transition-new(root)",
           },
         );
@@ -81,6 +80,7 @@
     transition.finished.finally(() => {
       if (activeTransition === transition) {
         activeTransition = null;
+        html.classList.remove("vt-running");
       }
     });
   });
