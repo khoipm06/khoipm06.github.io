@@ -5,33 +5,54 @@
   const html = document.documentElement;
   const toggle = document.getElementById("themeToggle");
   let activeTransition = null;
+  let pendingTheme = null;
+  let toggleSpinAnim = null;
 
   function setTheme(theme) {
     html.setAttribute("data-theme", theme);
-    localStorage.setItem(THEME_KEY, theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {}
   }
 
   toggle.addEventListener("mousedown", (e) => {
     if (e.detail > 1) e.preventDefault();
   });
 
+  toggle.addEventListener("selectstart", (e) => {
+    e.preventDefault();
+  });
+
   toggle.addEventListener("click", () => {
-    toggle.classList.remove("animate");
-    void toggle.offsetWidth;
-    toggle.classList.add("animate");
-
-    const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
-
     const rect = toggle.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
 
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const current = pendingTheme ?? html.getAttribute("data-theme");
+    const next = current === "dark" ? "light" : "dark";
+    pendingTheme = next;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reducedMotion && typeof toggle.animate === "function") {
+      if (toggleSpinAnim) toggleSpinAnim.cancel();
+      toggleSpinAnim = toggle.animate(
+        [
+          { transform: "rotate(0deg)" },
+          { transform: "rotate(15deg)" },
+          { transform: "rotate(0deg)" },
+        ],
+        { duration: 380, easing: "ease" },
+      );
+    }
+
+    if (reducedMotion) {
+      pendingTheme = null;
       setTheme(next);
       return;
     }
 
     if (!document.startViewTransition) {
+      pendingTheme = null;
       html.classList.add("theme-transitioning");
       setTheme(next);
       setTimeout(() => html.classList.remove("theme-transitioning"), 400);
@@ -44,16 +65,24 @@
     }
 
     // Radius that fully covers the viewport from the click origin
-    const dx = Math.max(cx, window.innerWidth - cx);
-    const dy = Math.max(cy, window.innerHeight - cy);
+    const vw = Math.max(window.innerWidth, document.documentElement.clientWidth);
+    const vh = Math.max(window.innerHeight, document.documentElement.clientHeight);
+    const dx = Math.max(cx, vw - cx);
+    const dy = Math.max(cy, vh - cy);
     const endRadius = Math.hypot(dx, dy);
 
     html.classList.add("vt-running");
 
     let transition;
     try {
-      transition = document.startViewTransition(() => setTheme(next));
+      transition = document.startViewTransition(() => {
+        if (pendingTheme === next) {
+          pendingTheme = null;
+        }
+        setTheme(next);
+      });
     } catch {
+      pendingTheme = null;
       html.classList.remove("vt-running");
       setTheme(next);
       return;
@@ -77,12 +106,14 @@
       })
       .catch(() => {});
 
-    transition.finished.finally(() => {
-      if (activeTransition === transition) {
-        activeTransition = null;
-        html.classList.remove("vt-running");
-      }
-    });
+    transition.finished
+      .finally(() => {
+        if (activeTransition === transition) {
+          activeTransition = null;
+          html.classList.remove("vt-running");
+        }
+      })
+      .catch(() => {});
   });
 
   window
@@ -139,12 +170,18 @@
       });
 
       document.getElementById("menuCopyBtn").addEventListener("click", () => {
-        navigator.clipboard.writeText(copyText).then(() => {
-          const copyBtn = document.getElementById("menuCopyBtn");
-          copyBtn.textContent = "Copied!";
-          copyBtn.style.color = "#a6e3a1";
-          setTimeout(closeMenu, 1500);
-        });
+        if (!navigator.clipboard) return;
+        navigator.clipboard
+          .writeText(copyText)
+          .then(() => {
+            const copyBtn = document.getElementById("menuCopyBtn");
+            if (copyBtn) {
+              copyBtn.textContent = "Copied!";
+              copyBtn.style.color = "#a6e3a1";
+            }
+            setTimeout(closeMenu, 1500);
+          })
+          .catch(() => {});
       });
 
       const rect = link.getBoundingClientRect();
