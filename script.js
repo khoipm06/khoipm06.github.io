@@ -6,7 +6,6 @@
   const toggle = document.getElementById("themeToggle");
   let activeTransition = null;
   let pendingTheme = null;
-  let toggleSpinAnim = null;
 
   function setTheme(theme) {
     html.setAttribute("data-theme", theme);
@@ -33,18 +32,6 @@
     pendingTheme = next;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reducedMotion && typeof toggle.animate === "function") {
-      if (toggleSpinAnim) toggleSpinAnim.cancel();
-      toggleSpinAnim = toggle.animate(
-        [
-          { transform: "rotate(0deg)" },
-          { transform: "rotate(15deg)" },
-          { transform: "rotate(0deg)" },
-        ],
-        { duration: 400, easing: "ease" },
-      );
-    }
-
     if (reducedMotion) {
       pendingTheme = null;
       setTheme(next);
@@ -71,7 +58,9 @@
     const dy = Math.max(cy, vh - cy);
     const endRadius = Math.hypot(dx, dy);
 
-    html.classList.add("vt-running");
+    html.style.setProperty("--vt-x", `${cx}px`);
+    html.style.setProperty("--vt-y", `${cy}px`);
+    html.style.setProperty("--vt-r", `${endRadius}px`);
 
     let transition;
     try {
@@ -79,6 +68,7 @@
         if (pendingTheme === next) {
           pendingTheme = null;
         }
+        html.classList.add("vt-running");
         setTheme(next);
       });
     } catch {
@@ -88,23 +78,6 @@
       return;
     }
     activeTransition = transition;
-
-    transition.ready
-      .then(() => {
-        if (activeTransition !== transition) return;
-        document.documentElement.animate(
-          [
-            { clipPath: `circle(0px at ${cx}px ${cy}px)` },
-            { clipPath: `circle(${endRadius}px at ${cx}px ${cy}px)` },
-          ],
-          {
-            duration: 1300,
-            easing: "cubic-bezier(0.4, 0, 0.2, 1)",
-            pseudoElement: "::view-transition-new(root)",
-          },
-        );
-      })
-      .catch(() => {});
 
     transition.finished
       .finally(() => {

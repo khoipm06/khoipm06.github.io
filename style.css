@@ -59,6 +59,8 @@
 
 html {
   font-size: 16px;
+  background-color: var(--bg);
+  transition: background-color 0.4s ease;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -69,16 +71,14 @@ body {
     -apple-system,
     BlinkMacSystemFont,
     sans-serif;
-  background-color: var(--bg);
+  background-color: transparent;
   color: var(--text);
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition:
-    background-color 0.4s ease,
-    color 0.4s ease;
+  transition: color 0.4s ease;
   overflow-y: auto;
   padding:
     calc(max(1.25rem, env(safe-area-inset-top, 0px)) + 44px + 1rem)
@@ -89,6 +89,7 @@ body {
 
 .container {
   position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 460px;
   padding: 0 1.5rem;
@@ -543,6 +544,7 @@ html.theme-transitioning * {
 
 ::view-transition,
 ::view-transition-group(*),
+::view-transition-image-pair(*),
 ::view-transition-old(*),
 ::view-transition-new(*) {
   pointer-events: none;
@@ -552,25 +554,36 @@ html.theme-transitioning * {
   animation: none;
 }
 
+::view-transition-image-pair(root) {
+  isolation: isolate;
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   mix-blend-mode: normal;
-}
-
-@keyframes theme-toggle-old-fade-out {
-  to { opacity: 0; }
+  display: block;
 }
 
 ::view-transition-old(root) {
   z-index: 1;
-  will-change: opacity;
-  animation: theme-toggle-old-fade-out 1.3s cubic-bezier(0.4, 0, 0.2, 1) both;
+  opacity: 1;
+  animation: none;
+}
+
+@keyframes vt-circle-reveal {
+  from {
+    clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+  to {
+    clip-path: circle(var(--vt-r, 2000px) at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
 }
 
 ::view-transition-new(root) {
   z-index: 2;
-  will-change: clip-path;
-  animation: none;
+  opacity: 1;
+  clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%));
+  animation: vt-circle-reveal 1.3s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -578,6 +591,7 @@ html.theme-transitioning * {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+    clip-path: none !important;
   }
 }
 
@@ -621,7 +635,7 @@ html.theme-transitioning * {
 .ambient-glow {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   overflow: hidden;
   pointer-events: none;
   contain: strict;
