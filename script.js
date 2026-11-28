@@ -6,12 +6,94 @@
   const toggle = document.getElementById("themeToggle");
   let activeTransition = null;
   let pendingTheme = null;
+  let hasToggled = false;
+  let warmedUp = false;
 
   function setTheme(theme) {
     html.setAttribute("data-theme", theme);
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch {}
+  }
+
+  function getToggleOrigin() {
+    const rect = toggle.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const vw = Math.max(window.innerWidth, document.documentElement.clientWidth);
+    const vh = Math.max(window.innerHeight, document.documentElement.clientHeight);
+    const endRadius = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy));
+    return { cx, cy, endRadius };
+  }
+
+  // Silently prime View Transition GPU surfaces & clip-path shader on idle so the user's first toggle runs warm.
+  function warmupViewTransition() {
+    if (
+      warmedUp ||
+      hasToggled ||
+      activeTransition ||
+      document.visibilityState !== "visible" ||
+      typeof document.startViewTransition !== "function" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    warmedUp = true;
+    const { cx, cy, endRadius } = getToggleOrigin();
+    html.style.setProperty("--vt-x", `${cx}px`);
+    html.style.setProperty("--vt-y", `${cy}px`);
+
+    let transition;
+    try {
+      transition = document.startViewTransition(() => {});
+    } catch {
+      return;
+    }
+    activeTransition = transition;
+
+    transition.ready
+      .then(() => {
+        if (activeTransition !== transition) return;
+        document.documentElement.animate(
+          [
+            { clipPath: `circle(0px at ${cx}px ${cy}px)` },
+            { clipPath: `circle(${endRadius}px at ${cx}px ${cy}px)` },
+          ],
+          {
+            duration: 1,
+            fill: "both",
+            pseudoElement: "::view-transition-new(root)",
+          },
+        );
+      })
+      .catch(() => {});
+
+    transition.finished
+      .finally(() => {
+        if (activeTransition === transition) {
+          activeTransition = null;
+        }
+      })
+      .catch(() => {});
+  }
+
+  function scheduleWarmup() {
+    const idleRun = () => {
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(warmupViewTransition, { timeout: 1500 });
+      } else {
+        window.setTimeout(warmupViewTransition, 200);
+      }
+    };
+    const fontsReady =
+      document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+    fontsReady.then(() => window.setTimeout(idleRun, 700));
+  }
+
+  if (document.readyState === "complete") {
+    scheduleWarmup();
+  } else {
+    window.addEventListener("load", scheduleWarmup, { once: true });
   }
 
   toggle.addEventListener("mousedown", (e) => {
@@ -23,9 +105,8 @@
   });
 
   toggle.addEventListener("click", () => {
-    const rect = toggle.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
+    hasToggled = true;
+    const { cx, cy, endRadius } = getToggleOrigin();
 
     const current = pendingTheme ?? html.getAttribute("data-theme");
     const next = current === "dark" ? "light" : "dark";
@@ -51,16 +132,8 @@
       activeTransition = null;
     }
 
-    // Radius that fully covers the viewport from the click origin
-    const vw = Math.max(window.innerWidth, document.documentElement.clientWidth);
-    const vh = Math.max(window.innerHeight, document.documentElement.clientHeight);
-    const dx = Math.max(cx, vw - cx);
-    const dy = Math.max(cy, vh - cy);
-    const endRadius = Math.hypot(dx, dy);
-
     html.style.setProperty("--vt-x", `${cx}px`);
     html.style.setProperty("--vt-y", `${cy}px`);
-    html.style.setProperty("--vt-r", `${endRadius}px`);
 
     let transition;
     try {
@@ -78,6 +151,24 @@
       return;
     }
     activeTransition = transition;
+
+    transition.ready
+      .then(() => {
+        if (activeTransition !== transition) return;
+        document.documentElement.animate(
+          [
+            { clipPath: `circle(0px at ${cx}px ${cy}px)` },
+            { clipPath: `circle(${endRadius}px at ${cx}px ${cy}px)` },
+          ],
+          {
+            duration: 1300,
+            easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+            fill: "both",
+            pseudoElement: "::view-transition-new(root)",
+          },
+        );
+      })
+      .catch(() => {});
 
     transition.finished
       .finally(() => {

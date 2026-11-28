@@ -20,13 +20,8 @@
       rel="icon"
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>"
     />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="style.css?v=8" />
+    <link rel="preload" href="fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css?v=9" />
     <script>
       (function () {
         const THEME_KEY = "khoipm06-theme";
@@ -78,7 +73,20 @@
       </button>
       <main class="card">
         <div class="avatar-wrapper">
-          <img src="pfp.png" class="avatar" id="avatar" draggable="false"/>
+          <picture>
+            <source srcset="pfp.webp" type="image/webp" />
+            <img
+              src="pfp.png"
+              alt="Khoi Pham Minh"
+              class="avatar"
+              id="avatar"
+              width="120"
+              height="120"
+              fetchpriority="high"
+              decoding="async"
+              draggable="false"
+            />
+          </picture>
         </div>
         <h1 class="name">Khoi Pham Minh</h1>
         <p class="tagline">Information Technology Undergraduate</p>
@@ -207,6 +215,6 @@
         <footer class="footer"></footer>
       </main>
     </div>
-    <script src="script.js?v=8"></script>
+    <script defer src="script.js?v=9"></script>
   </body>
 </html>
