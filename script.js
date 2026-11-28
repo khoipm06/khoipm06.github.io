@@ -4,6 +4,7 @@
   const THEME_KEY = "khoipm06-theme";
   const html = document.documentElement;
   const toggle = document.getElementById("themeToggle");
+  let activeTransition = null;
 
   const isAppleWebKit =
     /iP(hone|ad|od)|Macintosh.*Safari/i.test(navigator.userAgent) &&
@@ -13,6 +14,10 @@
     html.setAttribute("data-theme", theme);
     localStorage.setItem(THEME_KEY, theme);
   }
+
+  toggle.addEventListener("mousedown", (e) => {
+    if (e.detail > 1) e.preventDefault();
+  });
 
   toggle.addEventListener("click", () => {
     toggle.classList.remove("animate");
@@ -43,25 +48,40 @@
       return;
     }
 
+    if (activeTransition) {
+      activeTransition.skipTransition();
+      activeTransition = null;
+    }
+
     // Radius that fully covers the viewport from the click origin
     const dx = Math.max(cx, window.innerWidth - cx);
     const dy = Math.max(cy, window.innerHeight - cy);
     const endRadius = Math.hypot(dx, dy);
 
     const transition = document.startViewTransition(() => setTheme(next));
+    activeTransition = transition;
 
-    transition.ready.then(() => {
-      document.documentElement.animate(
-        [
-          { clipPath: `circle(0px at ${cx}px ${cy}px)` },
-          { clipPath: `circle(${endRadius}px at ${cx}px ${cy}px)` },
-        ],
-        {
-          duration: 1300,
-          easing: "cubic-bezier(0.4, 0, 0.2, 1)",
-          pseudoElement: "::view-transition-new(root)",
-        },
-      );
+    transition.ready
+      .then(() => {
+        if (activeTransition !== transition) return;
+        document.documentElement.animate(
+          [
+            { clipPath: `circle(0px at ${cx}px ${cy}px)` },
+            { clipPath: `circle(${endRadius}px at ${cx}px ${cy}px)` },
+          ],
+          {
+            duration: 1300,
+            easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+            pseudoElement: "::view-transition-new(root)",
+          },
+        );
+      })
+      .catch(() => {});
+
+    transition.finished.finally(() => {
+      if (activeTransition === transition) {
+        activeTransition = null;
+      }
     });
   });
 
