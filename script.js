@@ -49,10 +49,7 @@
     if (activeTransition) {
       activeTransition.skipTransition();
       activeTransition = null;
-      toggle.classList.remove("vt-hold-hover");
     }
-
-    const wasHovered = toggle.matches(":hover");
 
     // Radius that fully covers the viewport from the click origin
     const vw = Math.max(window.innerWidth, document.documentElement.clientWidth);
@@ -63,6 +60,7 @@
 
     html.style.setProperty("--vt-x", `${cx}px`);
     html.style.setProperty("--vt-y", `${cy}px`);
+    html.style.setProperty("--vt-r", `${endRadius}px`);
 
     let transition;
     try {
@@ -71,48 +69,21 @@
           pendingTheme = null;
         }
         html.classList.add("vt-running");
-        if (wasHovered) {
-          toggle.classList.add("vt-hold-hover");
-        }
         setTheme(next);
       });
     } catch {
       pendingTheme = null;
       html.classList.remove("vt-running");
-      toggle.classList.remove("vt-hold-hover");
       setTheme(next);
       return;
     }
     activeTransition = transition;
-
-    transition.ready
-      .then(() => {
-        if (activeTransition !== transition) return;
-        document.documentElement.animate(
-          [
-            { clipPath: `circle(0px at ${cx}px ${cy}px)` },
-            { clipPath: `circle(${endRadius}px at ${cx}px ${cy}px)` },
-          ],
-          {
-            duration: 1300,
-            easing: "cubic-bezier(0.4, 0, 0.2, 1)",
-            fill: "both",
-            pseudoElement: "::view-transition-new(root)",
-          },
-        );
-      })
-      .catch(() => {});
 
     transition.finished
       .finally(() => {
         if (activeTransition === transition) {
           activeTransition = null;
           html.classList.remove("vt-running");
-          window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => {
-              toggle.classList.remove("vt-hold-hover");
-            });
-          });
         }
       })
       .catch(() => {});

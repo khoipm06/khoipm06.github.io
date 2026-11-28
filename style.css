@@ -122,8 +122,7 @@ body {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .theme-toggle:hover,
-  .theme-toggle.vt-hold-hover {
+  .theme-toggle:hover {
     border-color: var(--accent);
     color: var(--accent);
     transform: rotate(15deg);
@@ -571,11 +570,20 @@ html.theme-transitioning * {
   animation: none;
 }
 
+@keyframes vt-circle-reveal {
+  from {
+    clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+  to {
+    clip-path: circle(var(--vt-r, 2000px) at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+}
+
 ::view-transition-new(root) {
   z-index: 2;
   opacity: 1;
   clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%));
-  animation: none;
+  animation: vt-circle-reveal 1.3s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
