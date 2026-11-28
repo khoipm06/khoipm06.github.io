@@ -49,7 +49,10 @@
     if (activeTransition) {
       activeTransition.skipTransition();
       activeTransition = null;
+      toggle.classList.remove("vt-hold-hover");
     }
+
+    const wasHovered = toggle.matches(":hover");
 
     // Radius that fully covers the viewport from the click origin
     const vw = Math.max(window.innerWidth, document.documentElement.clientWidth);
@@ -69,11 +72,15 @@
           pendingTheme = null;
         }
         html.classList.add("vt-running");
+        if (wasHovered) {
+          toggle.classList.add("vt-hold-hover");
+        }
         setTheme(next);
       });
     } catch {
       pendingTheme = null;
       html.classList.remove("vt-running");
+      toggle.classList.remove("vt-hold-hover");
       setTheme(next);
       return;
     }
@@ -84,6 +91,9 @@
         if (activeTransition === transition) {
           activeTransition = null;
           html.classList.remove("vt-running");
+          window.requestAnimationFrame(() => {
+            toggle.classList.remove("vt-hold-hover");
+          });
         }
       })
       .catch(() => {});

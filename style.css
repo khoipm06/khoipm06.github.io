@@ -122,7 +122,8 @@ body {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .theme-toggle:hover {
+  .theme-toggle:hover,
+  .theme-toggle.vt-hold-hover {
     border-color: var(--accent);
     color: var(--accent);
     transform: rotate(15deg);
