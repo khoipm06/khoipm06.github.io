@@ -523,8 +523,8 @@ body {
   }
 }
 
-/* Suppress CSS transitions and pause background motion during View Transitions
-   so the new theme snapshot captures final colors cleanly without fighting GPU compositing. */
+/* Suppress CSS transitions and pause background motion during theme reveal
+   so the transition layer matches the underlying state cleanly. */
 html.vt-running,
 html.vt-running * {
   transition: none !important;
@@ -535,7 +535,52 @@ html.vt-running .ambient-glow::after {
   animation-play-state: paused;
 }
 
-/* Fallback transition for browsers without View Transitions API */
+.theme-reveal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background-color: var(--bg);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding:
+    calc(max(1.25rem, env(safe-area-inset-top, 0px)) + 44px + 1rem)
+    env(safe-area-inset-right, 0px)
+    max(1.5rem, env(safe-area-inset-bottom, 0px))
+    env(safe-area-inset-left, 0px);
+  will-change: clip-path;
+  contain: strict;
+}
+
+@media (max-width: 600px) {
+  .theme-reveal-layer {
+    padding-top: calc(max(0.75rem, env(safe-area-inset-top, 0px)) + 42px + 1.25rem);
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.theme-reveal-layer .card,
+.theme-reveal-layer .social-link {
+  animation: none;
+}
+
+.theme-reveal-layer .theme-toggle,
+.theme-reveal-layer .theme-toggle .icon {
+  transition: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-reveal-layer .theme-toggle.is-hovered {
+    border-color: var(--accent);
+    color: var(--accent);
+    transform: rotate(15deg);
+  }
+}
+
+/* Fallback transition for browsers without WAAPI clip-path support */
 html.theme-transitioning,
 html.theme-transitioning * {
   transition:
@@ -543,50 +588,6 @@ html.theme-transitioning * {
     color 0.4s ease,
     border-color 0.4s ease,
     box-shadow 0.4s ease !important;
-}
-
-::view-transition,
-::view-transition-group(*),
-::view-transition-image-pair(*),
-::view-transition-old(*),
-::view-transition-new(*) {
-  pointer-events: none;
-}
-
-::view-transition-group(root) {
-  animation: none;
-}
-
-::view-transition-image-pair(root) {
-  isolation: isolate;
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  mix-blend-mode: normal;
-  display: block;
-}
-
-::view-transition-old(root) {
-  z-index: 1;
-  opacity: 1;
-  animation: none;
-}
-
-::view-transition-new(root) {
-  z-index: 2;
-  opacity: 1;
-  clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%));
-  animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
-    clip-path: none !important;
-  }
 }
 
 .action-menu {
@@ -601,14 +602,23 @@ html.theme-transitioning * {
   contain: layout style paint;
   z-index: 100;
   opacity: 0;
+  visibility: hidden;
   transform: translateY(10px) scale(0.95);
   pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0s linear 0.2s;
 }
 .action-menu.active {
   opacity: 1;
+  visibility: visible;
   transform: translateY(0) scale(1);
   pointer-events: auto;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0s;
 }
 .action-menu-btn {
   background: transparent;

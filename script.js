@@ -4,7 +4,10 @@
   const THEME_KEY = "khoipm06-theme";
   const html = document.documentElement;
   const toggle = document.getElementById("themeToggle");
-  let activeTransition = null;
+  const ambientGlow = document.querySelector(".ambient-glow");
+  const pageContainer = document.querySelector(".container");
+  let activeAnim = null;
+  let activeLayer = null;
   let pendingTheme = null;
   let hasToggled = false;
   let warmedUp = false;
@@ -14,6 +17,15 @@
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch {}
+  }
+
+  function supportsClipReveal() {
+    return (
+      typeof Element.prototype.animate === "function" &&
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("clip-path", "circle(0px at 0px 0px)")
+    );
   }
 
   function getToggleOrigin() {
@@ -26,63 +38,60 @@
     return { cx, cy, endRadius };
   }
 
-  // Silently prime View Transition GPU surfaces & clip-path shader on idle so the user's first toggle runs warm.
-  function warmupViewTransition() {
+  function cleanupReveal() {
+    if (activeAnim) {
+      activeAnim.cancel();
+      activeAnim = null;
+    }
+    if (activeLayer) {
+      activeLayer.remove();
+      activeLayer = null;
+    }
+    // Flush computed styles while transition: none !important is active so theme tokens settle without flashing.
+    void html.offsetHeight;
+    html.classList.remove("vt-running");
+  }
+
+  // Silently prime Chromium's clip-path shader on a tiny off-screen element without full-viewport snapshots.
+  function warmupClipPath() {
     if (
       warmedUp ||
       hasToggled ||
-      activeTransition ||
+      activeLayer ||
       document.visibilityState !== "visible" ||
-      typeof document.startViewTransition !== "function" ||
+      !supportsClipReveal() ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       return;
     }
     warmedUp = true;
-    const { cx, cy, endRadius } = getToggleOrigin();
-    html.style.setProperty("--vt-x", `${cx}px`);
-    html.style.setProperty("--vt-y", `${cy}px`);
 
-    let transition;
+    const probe = document.createElement("div");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText =
+      "position:fixed;top:0;left:0;width:2px;height:2px;opacity:0.001;pointer-events:none;will-change:clip-path;background:#fff;";
+    document.body.appendChild(probe);
+
     try {
-      transition = document.startViewTransition(() => {});
+      const anim = probe.animate(
+        [
+          { clipPath: "circle(0px at 1px 1px)" },
+          { clipPath: "circle(2px at 1px 1px)" },
+        ],
+        { duration: 16 },
+      );
+      anim.finished.catch(() => {}).finally(() => probe.remove());
     } catch {
-      return;
+      probe.remove();
     }
-    activeTransition = transition;
-
-    transition.ready
-      .then(() => {
-        if (activeTransition !== transition) return;
-        document.documentElement.animate(
-          [
-            { clipPath: `circle(0px at ${cx}px ${cy}px)` },
-            { clipPath: `circle(${endRadius}px at ${cx}px ${cy}px)` },
-          ],
-          {
-            duration: 1,
-            fill: "both",
-            pseudoElement: "::view-transition-new(root)",
-          },
-        );
-      })
-      .catch(() => {});
-
-    transition.finished
-      .finally(() => {
-        if (activeTransition === transition) {
-          activeTransition = null;
-        }
-      })
-      .catch(() => {});
   }
 
   function scheduleWarmup() {
     const idleRun = () => {
       if (typeof window.requestIdleCallback === "function") {
-        window.requestIdleCallback(warmupViewTransition, { timeout: 1500 });
+        window.requestIdleCallback(warmupClipPath, { timeout: 1500 });
       } else {
-        window.setTimeout(warmupViewTransition, 200);
+        window.setTimeout(warmupClipPath, 200);
       }
     };
     const fontsReady =
@@ -106,20 +115,22 @@
 
   toggle.addEventListener("click", () => {
     hasToggled = true;
+    closeMenu();
     const { cx, cy, endRadius } = getToggleOrigin();
 
     const current = pendingTheme ?? html.getAttribute("data-theme");
     const next = current === "dark" ? "light" : "dark";
-    pendingTheme = next;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reducedMotion) {
+      cleanupReveal();
       pendingTheme = null;
       setTheme(next);
       return;
     }
 
-    if (!document.startViewTransition) {
+    if (!supportsClipReveal() || !ambientGlow || !pageContainer) {
+      cleanupReveal();
       pendingTheme = null;
       html.classList.add("theme-transitioning");
       setTheme(next);
@@ -127,55 +138,63 @@
       return;
     }
 
-    if (activeTransition) {
-      activeTransition.skipTransition();
-      activeTransition = null;
+    if (activeLayer) {
+      setTheme(current);
+      cleanupReveal();
+    }
+    pendingTheme = next;
+
+    html.classList.add("vt-running");
+
+    const layer = document.createElement("div");
+    layer.className = "theme-reveal-layer";
+    layer.setAttribute("data-theme", next);
+    layer.setAttribute("aria-hidden", "true");
+
+    const glowClone = ambientGlow.cloneNode(true);
+    const containerClone = pageContainer.cloneNode(true);
+    containerClone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    if (window.scrollY !== 0) {
+      containerClone.style.transform = `translateY(${-window.scrollY}px)`;
     }
 
-    html.style.setProperty("--vt-x", `${cx}px`);
-    html.style.setProperty("--vt-y", `${cy}px`);
+    const toggleClone = containerClone.querySelector(".theme-toggle");
+    if (toggleClone && toggle.matches(":hover")) {
+      toggleClone.classList.add("is-hovered");
+    }
 
-    let transition;
+    layer.appendChild(glowClone);
+    layer.appendChild(containerClone);
+    document.body.appendChild(layer);
+    activeLayer = layer;
+
+    let anim;
     try {
-      transition = document.startViewTransition(() => {
-        if (pendingTheme === next) {
-          pendingTheme = null;
-        }
-        html.classList.add("vt-running");
-        setTheme(next);
-      });
+      anim = layer.animate(
+        [
+          { clipPath: `circle(0px at ${cx}px ${cy}px)` },
+          { clipPath: `circle(${endRadius}px at ${cx}px ${cy}px)` },
+        ],
+        {
+          duration: 1300,
+          easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+          fill: "both",
+        },
+      );
     } catch {
       pendingTheme = null;
-      html.classList.remove("vt-running");
+      cleanupReveal();
       setTheme(next);
       return;
     }
-    activeTransition = transition;
+    activeAnim = anim;
 
-    transition.ready
+    anim.finished
       .then(() => {
-        if (activeTransition !== transition) return;
-        document.documentElement.animate(
-          [
-            { clipPath: `circle(0px at ${cx}px ${cy}px)` },
-            { clipPath: `circle(${endRadius}px at ${cx}px ${cy}px)` },
-          ],
-          {
-            duration: 1300,
-            easing: "cubic-bezier(0.4, 0, 0.2, 1)",
-            fill: "both",
-            pseudoElement: "::view-transition-new(root)",
-          },
-        );
-      })
-      .catch(() => {});
-
-    transition.finished
-      .finally(() => {
-        if (activeTransition === transition) {
-          activeTransition = null;
-          html.classList.remove("vt-running");
-        }
+        if (activeAnim !== anim) return;
+        setTheme(next);
+        pendingTheme = null;
+        cleanupReveal();
       })
       .catch(() => {});
   });
